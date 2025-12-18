@@ -5,6 +5,20 @@ from mediapipe.tasks.python import vision
 import os
 import numpy as np
 import math
+import socket
+from pythonosc import udp_client
+
+# --- UNREAL ENGINE COMMUNICATION SETUP ---
+UDP_IP = "127.0.0.1"  # Lokalny adres IP (ten sam komputer)
+UDP_PORT = 8000       # Numer portu (musi być taki sam w UE)
+
+# Tworzenie gniazda UDP
+try:
+    client = udp_client.SimpleUDPClient("127.0.0.1", 8000)
+    print(f"UDP Sender ready to send to {UDP_IP}:{UDP_PORT}")
+except socket.error as e:
+    print(f"Error creating socket: {e}")
+    client = None
 
 # --- 1. PnP CONSTANTS AND HELPER FUNCTIONS ---
 
@@ -107,6 +121,23 @@ def process_frame(frame, result):
 
                 # Get X, Y, Z Position and Nose Tip Coords
                 X_pos, Y_pos, Z_pos = tvec[0, 0], tvec[1, 0], tvec[2, 0]
+                # --- WYSYLANIE DANYCH UDP DO UNREAL ENGINE --- <-- TUTAJ
+                if client:
+                    # Pitch, Yaw, Roll, X_pos, Y_pos, Z_pos
+                    data_string = f"{pitch:.4f},{yaw:.4f},{roll:.4f},{X_pos:.4f},{Y_pos:.4f},{Z_pos:.4f}"
+                    
+                    message = data_string.encode('utf-8')
+                    try:
+                        client.send_message("/camera/data", [
+                            float(pitch), float(yaw), float(roll), 
+                            float(X_pos), float(Y_pos), float(Z_pos)
+                        ])
+                    except Exception as e:
+                        print(f"OSC send error: {e}")
+                # --- KONIEC WYSYLANIA UDP ---
+
+                # Display Text (Position)
+                text_y_offset = 30
                 Nose_x, Nose_y = int(image_points_2d[0][0]), int(image_points_2d[0][1])
 
                 # Display Text (Position)
@@ -218,5 +249,5 @@ def run_face_landmarker_on_camera(model_path: str, camera_id=0):
 
 if __name__ == "__main__":
     # Update this path to your actual model file!
-    path_to_model = "C:/Users/Chalek/Downloads/face_landmarker.task"
+    path_to_model = "C:\\Users\\oliwi\\Desktop\\ISA\\Grafika\\rozpoznawanieTwarzy\\face_landmarker.task"
     run_face_landmarker_on_camera(path_to_model, camera_id=0)
